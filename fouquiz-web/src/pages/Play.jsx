@@ -4,7 +4,7 @@ import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { useGame, useSeconds } from '../useGame.js'
 import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
-import { play } from '../sound.js'
+import { play, vibrate } from '../sound.js'
 
 export function JoinCode() {
   const [code, setCode] = useState('')
@@ -94,7 +94,11 @@ function LiveQuestion({ s, token, refresh, error }) {
   const joker = useJoker((args) => rpc('live_joker', args), token, q)
   const correct = s.my_result?.correct
 
-  useEffect(() => { if (reveal) play(correct ? 'correct' : 'wrong') }, [reveal, correct])
+  useEffect(() => {
+    if (!reveal) return
+    play(correct ? 'correct' : 'wrong')
+    if (!correct) vibrate()
+  }, [reveal, correct])
   useEffect(() => {
     if (!reveal && mine == null && seconds > 0 && seconds <= 5) play('tick')
   }, [seconds, reveal, mine])

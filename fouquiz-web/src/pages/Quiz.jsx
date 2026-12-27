@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
-import { play } from '../sound.js'
+import { play, vibrate } from '../sound.js'
 
 export default function Quiz() {
   const { id } = useParams()
@@ -59,6 +59,7 @@ export default function Quiz() {
       const r = await rpc('submit_answer', { p_token: token, p_question: question.id, p_value: value })
       setResult({ ...r, given: value })
       play(r.correct ? 'correct' : 'wrong')
+      if (!r.correct) vibrate()
     } catch (e) {
       setError(e.message)
     } finally { setBusy(false) }

@@ -41,6 +41,9 @@ export function play(name) {
   }
 }
 
+// vibration du téléphone (Android ; l'iPhone ne la permet pas aux sites web)
+export const vibrate = () => { try { navigator.vibrate?.([200, 100, 200]) } catch { /* refusée */ } }
+
 export const isMuted = () => muted
 export function toggleMuted() {
   muted = !muted
