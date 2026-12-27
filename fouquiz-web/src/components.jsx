@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { isMuted, play, toggleMuted } from './sound.js'
+import { store } from './storage.js'
+
 export function Media({ url }) {
   if (!url) return null
   const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/)
@@ -18,5 +22,47 @@ export function Ranking({ rows, title = 'Classement', max = 50 }) {
         ))}
       </ol>
     </div>
+  )
+}
+
+export function SoundButton() {
+  const [muted, setMuted] = useState(isMuted)
+  return (
+    <button className="sound" onClick={() => setMuted(toggleMuted())}
+      aria-label={muted ? 'Activer les sons' : 'Couper les sons'}>{muted ? '🔇' : '🔊'}</button>
+  )
+}
+
+// Joker 50/50 : un seul par partie, mémorisé sur l'appareil (le serveur le vérifie aussi).
+export function useJoker(rpcCall, token, q) {
+  const key = `fouquiz:joker:${token}`
+  const [used, setUsed] = useState(() => JSON.parse(store.get(key) || 'null'))
+  const [busy, setBusy] = useState(false)
+  const [jokerError, setJokerError] = useState('')
+  const hidden = used && used.question === q.id ? used.hidden : []
+  const available = !used && q.kind === 'qcm' && q.choices.length >= 3
+
+  async function useIt() {
+    setBusy(true); setJokerError('')
+    try {
+      const list = await rpcCall({ p_token: token, p_question: q.id })
+      const value = { question: q.id, hidden: list }
+      store.set(key, JSON.stringify(value)); setUsed(value); play('joker')
+    } catch (e) { setJokerError(e.message) } finally { setBusy(false) }
+  }
+
+  return { hidden, available, busy, jokerError, useIt }
+}
+
+export function JokerButton({ joker }) {
+  return (
+    <>
+      {joker.available && (
+        <button className="joker" disabled={joker.busy} onClick={joker.useIt}>
+          ✂️ Joker 50/50 <small>une fois par partie, points divisés par 2</small>
+        </button>
+      )}
+      {joker.jokerError && <p className="error">{joker.jokerError}</p>}
+    </>
   )
 }

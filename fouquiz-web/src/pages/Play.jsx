@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { useGame, useSeconds } from '../useGame.js'
-import { Media, Ranking } from '../components.jsx'
+import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
+import { play } from '../sound.js'
 
 export function JoinCode() {
   const [code, setCode] = useState('')
@@ -31,6 +32,9 @@ function Game({ code }) {
   const [joinError, setJoinError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const phase = s?.phase
+  useEffect(() => { if (phase === 'finished') play('fanfare') }, [phase])
+
   if (!s) return <p className={error ? 'card error' : 'muted'}>{error || 'Chargement…'}</p>
 
   async function join(e) {
@@ -39,6 +43,7 @@ function Game({ code }) {
     try {
       const t = await rpc('join_game', { p_code: code, p_name: name })
       store.set(key, t); store.set('fouquiz:name', name); setToken(t)
+      play('join')
     } catch (err) { setJoinError(err.message) } finally { setBusy(false) }
   }
 
@@ -86,9 +91,16 @@ function LiveQuestion({ s, token, refresh, error }) {
   const [sendError, setSendError] = useState('')
   const mine = s.my_value ?? sent
   const reveal = s.phase === 'reveal'
+  const joker = useJoker((args) => rpc('live_joker', args), token, q)
+  const correct = s.my_result?.correct
+
+  useEffect(() => { if (reveal) play(correct ? 'correct' : 'wrong') }, [reveal, correct])
+  useEffect(() => {
+    if (!reveal && mine == null && seconds > 0 && seconds <= 5) play('tick')
+  }, [seconds, reveal, mine])
 
   async function send(value) {
-    setSent(value); setSendError('')
+    setSent(value); setSendError(''); play('click')
     try {
       await rpc('live_answer', { p_token: token, p_question: q.id, p_value: value })
       await refresh()
@@ -116,10 +128,11 @@ function LiveQuestion({ s, token, refresh, error }) {
       ) : (
         <div className="choices">
           {q.choices.map((c, i) => (
-            <button key={i} className={`choice c${i} ${state(i)}`} disabled={mine != null || reveal} onClick={() => send(String(i))}>{c}</button>
+            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''}`} disabled={joker.busy || mine != null || reveal || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
           ))}
         </div>
       )}
+      {!reveal && mine == null && <JokerButton joker={joker} />}
       {!reveal && mine != null && <p className="card center">Réponse enregistrée, en attente des autres…</p>}
       {reveal && (
         <>

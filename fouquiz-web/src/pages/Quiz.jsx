@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
-import { Media, Ranking } from '../components.jsx'
+import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
+import { play } from '../sound.js'
 
 export default function Quiz() {
   const { id } = useParams()
@@ -25,7 +26,7 @@ export default function Quiz() {
     try {
       const q = await rpc('get_question', { p_token: t })
       setResult(null); setQuestion(q)
-      if (q.done) { store.del(key); await loadRanking() }
+      if (q.done) { store.del(key); play('fanfare'); await loadRanking() }
     } catch (e) {
       // jeton périmé (quiz supprimé ou modifié) : on repart de zéro
       store.del(key); setToken(null); setQuestion(null); setError(e.message)
@@ -47,6 +48,7 @@ export default function Quiz() {
     try {
       const t = await rpc('start_attempt', { p_quiz: Number(id), p_name: name })
       store.set(key, t); store.set('fouquiz:name', name); setToken(t)
+      play('start')
       await next(t)
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
@@ -56,6 +58,7 @@ export default function Quiz() {
     try {
       const r = await rpc('submit_answer', { p_token: token, p_question: question.id, p_value: value })
       setResult({ ...r, given: value })
+      play(r.correct ? 'correct' : 'wrong')
     } catch (e) {
       setError(e.message)
     } finally { setBusy(false) }
@@ -91,20 +94,27 @@ export default function Quiz() {
   }
 
   return (
-    <Question key={question.id} q={question} result={result} busy={busy} error={error}
+    <Question key={question.id} token={token} q={question} result={result} busy={busy} error={error}
       onAnswer={answer} onNext={() => next(token)} />
   )
 }
 
-function Question({ q, result, busy, error, onAnswer, onNext }) {
+function Question({ token, q, result, busy, error, onAnswer, onNext }) {
   const [deadline] = useState(() => Date.now() + q.remaining_ms)
   const [left, setLeft] = useState(q.remaining_ms)
   const [text, setText] = useState('')
   const sent = useRef(false)
+  const joker = useJoker((args) => rpc('use_joker', args), token, q)
+  const seconds = Math.ceil(left / 1000)
+
+  useEffect(() => {
+    if (!result && seconds > 0 && seconds <= 5) play('tick')
+  }, [seconds, result])
 
   const send = useCallback((value) => {
     if (sent.current) return
     sent.current = true
+    if (value != null) play('click')
     onAnswer(value)
   }, [onAnswer])
 
@@ -142,10 +152,12 @@ function Question({ q, result, busy, error, onAnswer, onNext }) {
       ) : (
         <div className="choices">
           {q.choices.map((c, i) => (
-            <button key={i} className={`choice c${i} ${state(i)}`} disabled={busy || !!result} onClick={() => send(String(i))}>{c}</button>
+            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''}`} disabled={busy || joker.busy || !!result || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
           ))}
         </div>
       )}
+
+      {!result && <JokerButton joker={joker} />}
 
       {error && <p className="error">{error} <button onClick={onNext}>Continuer</button></p>}
       {result && (

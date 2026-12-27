@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { useGame, useSeconds } from '../useGame.js'
 import { Media, Ranking } from '../components.jsx'
+import { play } from '../sound.js'
 
 export default function Host() {
   const { code } = useParams()
@@ -13,6 +14,22 @@ export default function Host() {
   const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
   const seconds = useSeconds(s?.deadline)
+  const phase = s?.phase
+  const count = s?.player_count
+  const previous = useRef(0)
+
+  useEffect(() => {
+    if (phase === 'lobby' && count > previous.current) play('join')
+    previous.current = count || 0
+  }, [phase, count])
+  useEffect(() => {
+    if (phase === 'question') play('start')
+    else if (phase === 'reveal') play('correct')
+    else if (phase === 'finished') play('fanfare')
+  }, [phase, s?.index])
+  useEffect(() => {
+    if (phase === 'question' && seconds > 0 && seconds <= 5) play('tick')
+  }, [phase, seconds])
 
   if (!s) return <p className={error ? 'card error' : 'muted'}>{error || 'Chargement…'}</p>
   if (!s.host) return <p className="card">Cet écran organisateur n'est disponible que sur l'appareil qui a créé la partie.</p>

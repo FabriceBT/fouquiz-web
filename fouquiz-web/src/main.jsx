@@ -9,10 +9,11 @@ import { configured } from './supabase.js'
 import Admin from './pages/Admin.jsx'
 import Editor from './pages/Editor.jsx'
 import './style.css'
+import { SoundButton } from './components.jsx'
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
-    <header><Link to="/">🎉 Fouquiz</Link></header>
+    <header><Link to="/">🎉 Fouquiz</Link><SoundButton /></header>
     <main>
       {configured ? (
         <Routes>
