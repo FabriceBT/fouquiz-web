@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
-import { play, vibrate } from '../sound.js'
+import { celebrate } from '../feedback.js'
+import { play } from '../sound.js'
 
 export default function Quiz() {
   const { id } = useParams()
@@ -58,8 +59,7 @@ export default function Quiz() {
     try {
       const r = await rpc('submit_answer', { p_token: token, p_question: question.id, p_value: value })
       setResult({ ...r, given: value })
-      play(r.correct ? 'correct' : 'wrong')
-      if (!r.correct) vibrate()
+      celebrate(r.correct)
     } catch (e) {
       setError(e.message)
     } finally { setBusy(false) }
@@ -105,6 +105,7 @@ function Question({ token, q, result, busy, error, onAnswer, onNext }) {
   const [left, setLeft] = useState(q.remaining_ms)
   const [text, setText] = useState('')
   const sent = useRef(false)
+  const [chosen, setChosen] = useState(null)
   const joker = useJoker((args) => rpc('use_joker', args), token, q)
   const seconds = Math.ceil(left / 1000)
 
@@ -115,6 +116,7 @@ function Question({ token, q, result, busy, error, onAnswer, onNext }) {
   const send = useCallback((value) => {
     if (sent.current) return
     sent.current = true
+    setChosen(value)
     if (value != null) play('click')
     onAnswer(value)
   }, [onAnswer])
@@ -130,7 +132,7 @@ function Question({ token, q, result, busy, error, onAnswer, onNext }) {
   }, [deadline, result, send])
 
   // si l'envoi échoue (réseau), on autorise un nouvel essai
-  useEffect(() => { if (error) sent.current = false }, [error])
+  useEffect(() => { if (error) { sent.current = false; setChosen(null) } }, [error])
 
   const state = (i) => {
     if (!result) return ''
@@ -148,12 +150,12 @@ function Question({ token, q, result, busy, error, onAnswer, onNext }) {
       {q.kind === 'libre' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text) }}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Votre réponse" maxLength={100} disabled={!!result} />
-          {!result && <button className="primary big" disabled={busy}>Valider</button>}
+          {!result && <button className="primary big push" disabled={busy}>Valider</button>}
         </form>
       ) : (
         <div className="choices">
           {q.choices.map((c, i) => (
-            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''}`} disabled={busy || joker.busy || !!result || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
+            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''} ${chosen === String(i) ? 'pressed' : ''}`} disabled={busy || joker.busy || !!result || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
           ))}
         </div>
       )}
@@ -163,7 +165,7 @@ function Question({ token, q, result, busy, error, onAnswer, onNext }) {
       {error && <p className="error">{error} <button onClick={onNext}>Continuer</button></p>}
       {result && (
         <div className={`card ${result.correct ? 'ok' : 'ko'}`}>
-          <strong>{result.correct ? `✅ +${result.points} points` : '❌ Raté'}</strong>
+          <strong>{result.correct ? `✅ Bravo ! +${result.points} points` : '❌ Looser !'}</strong>
           {result.bonus > 0 && <span> 🔥 série de {result.streak} (+{result.bonus})</span>}
           {!result.correct && <p>Bonne réponse : <b>{result.correct_text}</b></p>}
           {result.explanation && <p className="muted">{result.explanation}</p>}

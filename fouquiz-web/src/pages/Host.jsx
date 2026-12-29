@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { useGame, useSeconds } from '../useGame.js'
-import { Media, Ranking } from '../components.jsx'
+import { Media, Podium } from '../components.jsx'
 import { play } from '../sound.js'
 
 export default function Host() {
@@ -93,14 +93,13 @@ export default function Host() {
               {s.index >= s.total ? '🏆 Voir le podium' : 'Question suivante'}
             </button>
           </div>
-          <Ranking rows={s.ranking} max={10} />
         </>
       )}
 
       {s.phase === 'finished' && (
         <>
-          <h1 className="center">🏆 Podium</h1>
-          <Ranking rows={s.ranking} title={s.title} max={200} />
+          <h1 className="center">{s.title}</h1>
+          <Podium rows={s.ranking} />
           <Link to="/">← Tous les quiz</Link>
         </>
       )}

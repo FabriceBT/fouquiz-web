@@ -9,6 +9,9 @@ import { configured } from './supabase.js'
 import Admin from './pages/Admin.jsx'
 import Editor from './pages/Editor.jsx'
 import './style.css'
+
+// Safari sur iPhone n'applique l'état « enfoncé » que si la page écoute le toucher
+document.addEventListener('touchstart', () => {}, { passive: true })
 import { SoundButton } from './components.jsx'
 
 createRoot(document.getElementById('root')).render(

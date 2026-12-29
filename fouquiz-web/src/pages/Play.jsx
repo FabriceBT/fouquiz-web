@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { rpc } from '../supabase.js'
 import { store } from '../storage.js'
 import { useGame, useSeconds } from '../useGame.js'
-import { JokerButton, Media, Ranking, useJoker } from '../components.jsx'
-import { play, vibrate } from '../sound.js'
+import { JokerButton, Media, Podium, useJoker } from '../components.jsx'
+import { celebrate } from '../feedback.js'
+import { play } from '../sound.js'
 
 export function JoinCode() {
   const [code, setCode] = useState('')
@@ -74,7 +75,7 @@ function Game({ code }) {
     return (
       <>
         <div className="card center"><h1>Terminé 🎉</h1><p className="score">{s.me.score} points</p></div>
-        <Ranking rows={s.ranking} />
+        <Podium rows={s.ranking} me={s.me.name} />
         <Link to="/">← Tous les quiz</Link>
       </>
     )
@@ -95,9 +96,7 @@ function LiveQuestion({ s, token, refresh, error }) {
   const correct = s.my_result?.correct
 
   useEffect(() => {
-    if (!reveal) return
-    play(correct ? 'correct' : 'wrong')
-    if (!correct) vibrate()
+    if (reveal) celebrate(correct)
   }, [reveal, correct])
   useEffect(() => {
     if (!reveal && mine == null && seconds > 0 && seconds <= 5) play('tick')
@@ -127,12 +126,12 @@ function LiveQuestion({ s, token, refresh, error }) {
         <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text) }}>
           <input value={mine ?? text} placeholder="Votre réponse" maxLength={100} disabled={mine != null || reveal}
             onChange={(e) => setText(e.target.value)} />
-          {mine == null && !reveal && <button className="primary big">Valider</button>}
+          {mine == null && !reveal && <button className="primary big push">Valider</button>}
         </form>
       ) : (
         <div className="choices">
           {q.choices.map((c, i) => (
-            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''}`} disabled={joker.busy || mine != null || reveal || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
+            <button key={i} className={`choice c${i} ${state(i)} ${joker.hidden.includes(i) ? 'hidden' : ''} ${mine === String(i) ? 'pressed' : ''}`} disabled={joker.busy || mine != null || reveal || joker.hidden.includes(i)} onClick={() => send(String(i))}>{c}</button>
           ))}
         </div>
       )}
@@ -141,11 +140,10 @@ function LiveQuestion({ s, token, refresh, error }) {
       {reveal && (
         <>
           <div className={`card ${s.my_result.correct ? 'ok' : 'ko'}`}>
-            <strong>{s.my_result.correct ? `✅ +${s.my_result.points} points` : '❌ Raté'}</strong>
+            <strong>{s.my_result.correct ? `✅ Bravo ! +${s.my_result.points} points` : '❌ Looser !'}</strong>
             {!s.my_result.correct && <p>Bonne réponse : <b>{s.correct_text}</b></p>}
             {s.explanation && <p className="muted">{s.explanation}</p>}
           </div>
-          <Ranking rows={s.ranking} max={5} />
         </>
       )}
       {(sendError || error) && <p className="error">{sendError || error}</p>}

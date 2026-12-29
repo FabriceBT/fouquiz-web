@@ -25,6 +25,29 @@ export function Ranking({ rows, title = 'Classement', max = 50 }) {
   )
 }
 
+// Les trois premiers seulement : 2e à gauche, 1er au centre, 3e à droite.
+export function Podium({ rows, me }) {
+  const top = (rows || []).filter((r) => r.rank <= 3) // ex æquo compris
+  if (!top.length) return null
+  const order = top.length > 1 ? [top[1], top[0], ...top.slice(2)] : top
+  const mine = me && rows.find((r) => r.name === me)
+  return (
+    <div className="card center">
+      <h2>🏆 Podium</h2>
+      <div className="podium">
+        {order.map((r) => (
+          <div key={r.name} className={`step p${r.rank}`}>
+            <span>{['🥇', '🥈', '🥉'][r.rank - 1]}</span>
+            <strong>{r.name}</strong>
+            <small>{r.score} pts</small>
+          </div>
+        ))}
+      </div>
+      {mine && <p>Votre place : <b>{mine.rank}{mine.rank === 1 ? 'er' : 'e'}</b></p>}
+    </div>
+  )
+}
+
 export function SoundButton() {
   const [muted, setMuted] = useState(isMuted)
   return (

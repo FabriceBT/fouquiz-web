@@ -9,6 +9,13 @@ export function unlock() {
   if (!ctx && AC) ctx = new AC()
   if (ctx?.state === 'suspended') ctx.resume()
 }
+// certains téléphones n'autorisent la voix qu'après une première phrase lancée par un geste
+window.addEventListener('pointerdown', () => {
+  if (!window.speechSynthesis) return
+  const u = new SpeechSynthesisUtterance(' ')
+  u.volume = 0
+  window.speechSynthesis.speak(u)
+}, { once: true })
 // les navigateurs n'autorisent le son qu'après un premier geste
 window.addEventListener('pointerdown', unlock)
 
@@ -47,6 +54,7 @@ export const vibrate = () => { try { navigator.vibrate?.([200, 100, 200]) } catc
 export const isMuted = () => muted
 export function toggleMuted() {
   muted = !muted
+  if (muted) window.speechSynthesis?.cancel()
   store.set('fouquiz:muted', muted ? '1' : '0')
   if (!muted) { unlock(); play('click') }
   return muted
